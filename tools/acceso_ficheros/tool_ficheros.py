@@ -16,16 +16,22 @@ def _carpeta_documentos() -> Path:
 
 # Carpeta raíz permitida. Se puede cambiar con la variable de entorno DOCS_DIR
 DOCS_DIR = Path(os.getenv("DOCS_DIR", Path.home() / "Documentos")).resolve()
+RAIZ_PERMITIDA = Path(os.getenv("RAIZ_PERMITIDA", Path.home())).resolve()   # límite máximo de acceso
 MAX_CHARS = 12000                 # límite de texto que se pasa al modelo (contexto de un 7B)
 EXTENSIONES = {".txt", ".md"}     # tipos de fichero permitidos
 
 
+def _resolver(ruta: str, base: Path = None) -> Path:
+    """Relativa -> dentro de base (Documentos). Absoluta o con ~ -> tal cual. Siempre dentro de RAIZ_PERMITIDA."""
+    p = Path(ruta).expanduser()
+    p = (p if p.is_absolute() else (base or DOCS_DIR) / p).resolve()
+    if not p.is_relative_to(RAIZ_PERMITIDA):
+        raise PermissionError(f"Ruta fuera de la zona permitida ({RAIZ_PERMITIDA})")
+    return p
+
+
 def _ruta_segura(ruta: str) -> Path:
-    """Convierte la ruta a absoluta dentro de DOCS_DIR y bloquea '../' o rutas externas."""
-    p = Path(ruta)
-    p = (p if p.is_absolute() else DOCS_DIR / p).resolve()
-    if not p.is_relative_to(DOCS_DIR):
-        raise PermissionError(f"Ruta fuera de la carpeta permitida ({DOCS_DIR})")
+    p = _resolver(ruta)
     if p.suffix.lower() not in EXTENSIONES:
         raise ValueError(f"Extensión no permitida. Solo: {', '.join(EXTENSIONES)}")
     return p
@@ -70,6 +76,22 @@ def guardar_fichero(ruta: str, contenido: str, sobrescribir: bool = False) -> st
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(contenido, encoding="utf-8")
         return f"OK: guardado en {p}"
+    except Exception as e:
+        return f"ERROR: {e}"
+
+def guardar_resumen(ruta_original: str, resumen: str, carpeta_destino: str = "") -> str:
+    """Guarda <nombre>_resumen.txt en carpeta_destino (por defecto Documentos)."""
+    try:
+        carpeta = _resolver(carpeta_destino) if carpeta_destino else DOCS_DIR
+        carpeta.mkdir(parents=True, exist_ok=True)
+        nombre = Path(ruta_original).stem
+        destino = carpeta / f"{nombre}_resumen.txt"
+        n = 2
+        while destino.exists():
+            destino = carpeta / f"{nombre}_resumen_{n}.txt"
+            n += 1
+        destino.write_text(resumen, encoding="utf-8")
+        return f"OK: resumen guardado en {destino}"
     except Exception as e:
         return f"ERROR: {e}"
 
@@ -127,3 +149,21 @@ FUNCIONES_FICHEROS = {
     "leer_fichero": leer_fichero,
     "guardar_fichero": guardar_fichero,
 }
+
+TOOLS_FICHEROS.append({
+    "type": "function",
+    "function": {
+        "name": "guardar_resumen",
+        "description": "Carpeta donde guardar el resumen SOLO si el usuario indica una"
+                   "Ej.: '/home/zubiri/Escritorio' o '~/Descargas'. Si no la indica, déjalo vacío.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "ruta_original": {"type": "string", "description": "Ruta del fichero que se ha resumido, p. ej. 'prueba.txt'"},
+                "resumen": {"type": "string", "description": "Texto completo del resumen"},
+            },
+            "required": ["ruta_original", "resumen"],
+        },
+    },
+})
+FUNCIONES_FICHEROS["guardar_resumen"] = guardar_resumen

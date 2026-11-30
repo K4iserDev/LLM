@@ -1,7 +1,9 @@
 from openai import OpenAI
 import os
 
+import os
 client = OpenAI(base_url="https://api.anthropic.com/v1/", api_key=os.getenv("ANTHROPIC_API_KEY"))
+
 messages = [{"role": "system", "content": "Euskarazko laguntzailea zara."},]
 
 
