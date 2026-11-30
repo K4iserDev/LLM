@@ -4,6 +4,7 @@ from tools.adibideak.tool_wikipedia import PARAM_IDIOMA,resumen_wikipedia,buscar
 import json
 from skills_use import SKILLS, TOOL_CARGAR_SKILL, cargar_skill, prompt_skills
 
+#añadir skill de que lea un fichero del ordenador y que lo resuma y lo guarde como un nuevo fichero 
 
 
 TOOLS = [
@@ -65,6 +66,9 @@ FUNCIONES = {"obtener_tiempo": obtener_tiempo,"buscar_wikipedia": buscar_wikiped
 
 TOOLS.append(TOOL_CARGAR_SKILL)
 FUNCIONES["cargar_skill"] = cargar_skill
+
+
+
 
 
 
