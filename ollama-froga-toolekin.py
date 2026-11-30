@@ -2,6 +2,8 @@ from openai import OpenAI
 from tools.adibideak.tool_tiempo import obtener_tiempo
 from tools.adibideak.tool_wikipedia import PARAM_IDIOMA,resumen_wikipedia,buscar_wikipedia
 import json
+from skills_use import SKILLS, TOOL_CARGAR_SKILL, cargar_skill, prompt_skills
+
 
 
 TOOLS = [
@@ -21,52 +23,64 @@ TOOLS = [
                 "required": ["ciudad"],
             },
         },
-    }
+    },
+    {
+            "type": "function",
+            "function": {
+                "name": "buscar_wikipedia",
+                "description": "Busca artículos en Wikipedia sobre un tema. Devuelve una lista "
+                               "de títulos con un fragmento. Úsala cuando no sepas el título "
+                               "exacto del artículo.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "consulta": {"type": "string", "description": "Texto a buscar"},
+                        "idioma": PARAM_IDIOMA,
+                    },
+                    "required": ["consulta"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "resumen_wikipedia",
+                "description": "Obtiene el resumen de un artículo de Wikipedia a partir de su "
+                               "título exacto (por ejemplo, uno devuelto por buscar_wikipedia).",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "titulo": {"type": "string", "description": "Título exacto del artículo"},
+                        "idioma": PARAM_IDIOMA,
+                    },
+                    "required": ["titulo"],
+                },
+            },
+        },
 ]
 
-TOOLS = [
-    {
-        "type": "function",
-        "function": {
-            "name": "buscar_wikipedia",
-            "description": "Busca artículos en Wikipedia sobre un tema. Devuelve una lista "
-                           "de títulos con un fragmento. Úsala cuando no sepas el título "
-                           "exacto del artículo.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "consulta": {"type": "string", "description": "Texto a buscar"},
-                    "idioma": PARAM_IDIOMA,
-                },
-                "required": ["consulta"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "resumen_wikipedia",
-            "description": "Obtiene el resumen de un artículo de Wikipedia a partir de su "
-                           "título exacto (por ejemplo, uno devuelto por buscar_wikipedia).",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "titulo": {"type": "string", "description": "Título exacto del artículo"},
-                    "idioma": PARAM_IDIOMA,
-                },
-                "required": ["titulo"],
-            },
-        },
-    },
-]
+
 
 FUNCIONES = {"obtener_tiempo": obtener_tiempo,"buscar_wikipedia": buscar_wikipedia,"resumen_wikipedia": resumen_wikipedia,}
+
+TOOLS.append(TOOL_CARGAR_SKILL)
+FUNCIONES["cargar_skill"] = cargar_skill
+
+
 
 
 
 client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
 
-messages = [{"role": "system", "content": "Euskarazko laguntzailea zara."},]
+SISTEMA = (
+"Eres un asistente util para preguntas de conicimiento general usa las herramientas"
+"de wikipedia: primera buscar_wikpedia y despues resumen_wikipedia" \
+"con el titulo mas adecuado.Basa tu respuesa en lo que devuelvan e indica la URL"
+)
+
+SISTEMA += prompt_skills()
+
+messages = [{"role": "system", "content": SISTEMA},]
 
 
 sarrera_testua = input(">> ")
@@ -99,7 +113,7 @@ while sarrera_testua != "exit":
         if not erantzuna.tool_calls:
             print(f"LLM:{erantzuna.content}")
             bukatua=True
-            messages.append({"role": "assistant", "content": erantzuna})
+            messages.append({"role": "assistant", "content": erantzuna.content})
         else:
             messages.append(erantzuna)
             for tool_use in erantzuna.tool_calls:
